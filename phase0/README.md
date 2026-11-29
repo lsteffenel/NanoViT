@@ -85,10 +85,41 @@ phase0/results/
   bench_<date>.csv     summary.md
 ```
 
-## 7. Passage aux phases suivantes
+## 7. Phase A — variantes atrous (implémenté)
 
-- **Phase A (atrous)** : variantes de `models/nanovit.py` (dilation dans les dw 7x7, remplacement
-  des blocs MVIT par convs dilatées) -> mêmes scripts, modèles ajoutés à `phase0/models_zoo.txt`.
-- **Phase B (Model Carving)** : NanoViT « gated » (portes + pression) -> entraînement via
-  `phase0/train.sh`, comparaison à iso-budget contre (i) dense, (ii) shallower from scratch,
-  (iii) pruning post-hoc + finetune, (iv) distillation.
+Nouvelles variantes enregistrées dans `models/nanovit.py` (classe `MobileViTv4_atrous`) :
+
+| modèle | variante |
+|---|---|
+| `MobileViTv4_XXS_dil2` / `_dil3` | dilation 2 / 3 sur les dw 7x7 du backbone (mbv2) |
+| `MobileViTv4_XXS_localdil2` | dilation 2 sur les convs locales 3x3 des blocs MVIT |
+| `MobileViTv4_XXS_nostage2` | bloc MVIT stage 8x8 (mvit[2]) remplacé par conv dilatée 7x7 (d=2) |
+| `MobileViTv4_XXS_nostage02` | mvit[0] (le plus coûteux, 256 tokens) + mvit[2] remplacés par convs dilatées |
+| `MobileViTv4_XXS_convonly` | les 3 blocs MVIT remplacés par convs dilatées (CNN pur) |
+
+La dilation ne change ni params ni MAdds (mêmes MACs, champ récepteur plus grand) ;
+le remplacement de blocs MVIT réduit fortement les MAdds (plus d'attention).
+
+```bash
+# entraînement, 3 seeds (priorisez les 4 premières variantes de models_zoo_atrous.txt)
+for SEED in 0 1 2; do
+  for M in $(grep -v '^#' phase0/models_zoo_atrous.txt); do
+    MODEL=$M DATA_SET=IMNETTE DATA_PATH=./data/imagenette SEED=$SEED phase0/train.sh
+  done
+done
+
+# benchmark (poids/MAdds/latence, puis + accuracy via CKPT_DIR)
+MODELS_FILE=phase0/models_zoo_atrous.txt CSV=phase0/results/bench_atrous.csv phase0/run_bench.sh
+CKPT_DIR=outputs MODELS_FILE=phase0/models_zoo_atrous.txt DATA_SET=IMNETTE DATA_PATH=./data/imagenette \
+  CSV=phase0/results/bench_atrous_ckpt.csv phase0/run_bench.sh
+
+# agrégation
+python phase0/aggregate.py --outputs_dir outputs --bench_csv phase0/results/bench_atrous_ckpt.csv \
+  --out phase0/results/summary_phaseA.md
+```
+
+## 8. Phase B — Model Carving (à venir)
+
+NanoViT « gated » (portes scalaires + pression reformulée en budget d'images/étapes) entraîné
+depuis XS (surparamétré) ; comparaison à iso-coût contre (i) dense, (ii) shallower from scratch,
+(iii) pruning post-hoc + finetune, (iv) distillation — protocole de l'article 2611.27962.

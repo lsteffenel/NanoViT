@@ -790,7 +790,7 @@ class MobileViTv4_atrous(nn.Module):
             if i in replace_stages:
                 self.mvit.append(residual_separable_depthwise_rep(ch, ch, inference_mode=inference_mode, act=nn.SiLU(), dilation=stage_dilation))
             else:
-                self.mvit.append(MobileViTv4_block(dims[i], L[i], ch, kernel_size, patch_size[i], int(dims[i]*mlp_mult[i]), act=nn.SiLU(), local_dilation=local_dilation))
+                self.mvit.append(MobileViTv4_block(dims[i], L[i], ch, kernel_size, patch_size[i], int(dims[i]*mlp_mult[i]), act=nn.SiLU, local_dilation=local_dilation))
 
         self.out = inception_head(channels[-2], channels[-1], inference_mode=inference_mode, branches=2, act=nn.SiLU())
         self.pool = nn.AvgPool2d(image_size//p_, 1)
