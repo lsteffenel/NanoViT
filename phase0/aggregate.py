@@ -62,12 +62,11 @@ def main():
     lines = [header, sep]
 
     def model_of(run_name):
-        for m in bench:
-            if m.lower() in run_name.lower():
-                return m
-        for m in ("MobileViTv4_linear_XS", "MobileViTv4_linear_XXS", "MobileViTv4_flat_XXS",
-                  "MobileViTv4_XXS", "MobileViTv4_XS", "MobileViTv4_S", "MobileViTv4_M",
-                  "MobileViTv4_L"):
+        candidates = sorted(list(bench) + [
+            "MobileViTv4_linear_XS", "MobileViTv4_linear_XXS", "MobileViTv4_flat_XXS",
+            "MobileViTv4_XXS", "MobileViTv4_XS", "MobileViTv4_S", "MobileViTv4_M",
+            "MobileViTv4_L"], key=len, reverse=True)
+        for m in candidates:
             if m.lower() in run_name.lower():
                 return m
         return run_name
