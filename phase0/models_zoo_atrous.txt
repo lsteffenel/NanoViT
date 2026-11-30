@@ -1,7 +1,9 @@
 # Variantes Phase A (atrous) - priorite haute en premier
-MobileViTv4_XXS_dil2
+MobileViTv4_XXS_latedil2
+MobileViTv4_XXS_latedil3
 MobileViTv4_XXS_localdil2
 MobileViTv4_XXS_nostage2
-MobileViTv4_XXS_convonly
-MobileViTv4_XXS_dil3
 MobileViTv4_XXS_nostage02
+MobileViTv4_XXS_convonly
+MobileViTv4_XXS_dil2
+MobileViTv4_XXS_dil3

@@ -768,21 +768,26 @@ def MobileViTv4_linear_S(pretrained=False,  img_size=256,inference_mode=False, *
 
 class MobileViTv4_atrous(nn.Module):
     def __init__(self, image_size, dims, channels, nclasses=10, kernel_size=3, patch_size=[2,2,2], inference_mode=False,
-                 dw_dilation=1, local_dilation=1, replace_stages=(), stage_dilation=2):
+                 dw_dilation=1, late_dw_dilation=1, local_dilation=1, replace_stages=(), stage_dilation=2):
         super().__init__()
         L = [2,4,3]
         p_ = 32
         mlp_mult = [2, 4, 4]
 
         self.stem = nn.Sequential(conv_nxn_bn(3, 32, stride=2, act=nn.SiLU), conv_1x1_bn(32,channels[0], act=nn.SiLU))
+        mbv2_cfgs = [
+            (channels[0], channels[1], 1),
+            (channels[1], channels[2], 2),
+            (channels[2], channels[3], 1),
+            (channels[2], channels[3], 1),
+            (channels[3], channels[4], 2),
+            (channels[5], channels[6], 2),
+            (channels[7], channels[8], 2),
+        ]
+        dw_dils = [dw_dilation]*4 + [late_dw_dilation]*3
         self.mbv2 = nn.ModuleList([])
-        self.mbv2.append(residual_separable_depthwise_rep(channels[0], channels[1], inference_mode=inference_mode, act=nn.SiLU(), dilation=dw_dilation))
-        self.mbv2.append(residual_separable_depthwise_rep(channels[1], channels[2], stride=2, inference_mode=inference_mode, act=nn.SiLU(), dilation=dw_dilation))
-        self.mbv2.append(residual_separable_depthwise_rep(channels[2], channels[3], inference_mode=inference_mode, act=nn.SiLU(), dilation=dw_dilation))
-        self.mbv2.append(residual_separable_depthwise_rep(channels[2], channels[3], inference_mode=inference_mode, act=nn.SiLU(), dilation=dw_dilation))
-        self.mbv2.append(residual_separable_depthwise_rep(channels[3], channels[4], stride=2, inference_mode=inference_mode, act=nn.SiLU(), dilation=dw_dilation))
-        self.mbv2.append(residual_separable_depthwise_rep(channels[5], channels[6], stride=2, inference_mode=inference_mode, act=nn.SiLU(), dilation=dw_dilation))
-        self.mbv2.append(residual_separable_depthwise_rep(channels[7], channels[8], stride=2, inference_mode=inference_mode, act=nn.SiLU(), dilation=dw_dilation))
+        for (ci, co, st), dl in zip(mbv2_cfgs, dw_dils):
+            self.mbv2.append(residual_separable_depthwise_rep(ci, co, stride=st, inference_mode=inference_mode, act=nn.SiLU(), dilation=dl))
 
         self.mvit = nn.ModuleList([])
         for i in range(3):
@@ -839,4 +844,12 @@ def MobileViTv4_XXS_nostage02(pretrained=False, img_size=256, inference_mode=Fal
 @register_model
 def MobileViTv4_XXS_convonly(pretrained=False, img_size=256, inference_mode=False, **kwargs):
     return MobileViTv4_atrous(img_size, inference_mode=inference_mode, replace_stages=(0, 1, 2), stage_dilation=2, **_XXS)
+
+@register_model
+def MobileViTv4_XXS_latedil2(pretrained=False, img_size=256, inference_mode=False, **kwargs):
+    return MobileViTv4_atrous(img_size, inference_mode=inference_mode, late_dw_dilation=2, **_XXS)
+
+@register_model
+def MobileViTv4_XXS_latedil3(pretrained=False, img_size=256, inference_mode=False, **kwargs):
+    return MobileViTv4_atrous(img_size, inference_mode=inference_mode, late_dw_dilation=3, **_XXS)
 
