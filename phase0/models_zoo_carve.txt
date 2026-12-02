@@ -1,0 +1,3 @@
+# Variantes Phase B (Model Carving, portes sur les 3 blocs MVIT)
+MobileViTv4_XS_carve
+MobileViTv4_XXS_carve

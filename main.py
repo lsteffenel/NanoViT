@@ -83,6 +83,9 @@ def get_args_parser():
     parser.add_argument('--layer_scale_init_value', default=1e-6, type=float,
                         help="Layer scale initial values")
     parser.add_argument('--reparam', type=str2bool, default=False)
+    parser.add_argument('--carve', type=str2bool, default=False)
+    parser.add_argument('--carve_lambda', type=float, default=0.1)
+    parser.add_argument('--carve_gate_init', type=float, default=0.1)
     
 
     # EMA related parameters
@@ -445,6 +448,17 @@ def main(args):
                                                           find_unused_parameters=args.find_unused_params)
         model_without_ddp = model.module
 
+    carve_ctrl = None
+    if args.carve:
+        import carving
+        carve_ctrl = carving.CarvingController(
+            model_without_ddp,
+            total_images=args.epochs * len(dataset_train),
+            lam=args.carve_lambda,
+            images_per_iter=args.batch_size * utils.get_world_size(),
+            input_size=args.input_size, device=device)
+        print("Carving enabled: phi=%s lambda=%.4f total_images=%.0f" % (carve_ctrl.phi, args.carve_lambda, carve_ctrl.total_images))
+
     optimizer = create_optimizer(
         args, model_without_ddp, skip_list=None,
         get_num_layer=assigner.get_layer_id if assigner is not None else None,
@@ -478,6 +492,10 @@ def main(args):
     utils.auto_load_model(
         args=args, model=model, model_without_ddp=model_without_ddp,
         optimizer=optimizer, loss_scaler=loss_scaler, model_ema=model_ema, state_dict_name=model_state_dict_name)
+
+    for m in model.modules():
+        if hasattr(m, "sync_active"):
+            m.sync_active()
 
 
     def reparameterize_model(model: torch.nn.Module):
@@ -564,8 +582,12 @@ def main(args):
             log_writer=log_writer, wandb_logger=wandb_logger, start_steps=epoch * num_training_steps_per_epoch,
             lr_schedule_values=lr_schedule_values, wd_schedule_values=wd_schedule_values,
             num_training_steps_per_epoch=num_training_steps_per_epoch, update_freq=args.update_freq,
-            use_amp=args.use_amp
+            use_amp=args.use_amp, carve_ctrl=carve_ctrl, total_epochs=args.epochs
         )
+
+        if carve_ctrl is not None:
+            carve_ctrl.sync_active()
+            print("Epoch %d gates: %s active: %s" % (epoch, carve_ctrl.gate_values(), [m.active for m in carve_ctrl.blocks]))
         
         """if utils.is_main_process():
             if epoch%2 == 0:
@@ -616,6 +638,9 @@ def main(args):
             log_stats = {**{f'train_{k}': v for k, v in train_stats.items()},
                          'epoch': epoch,
                          'n_parameters': n_parameters}
+
+        if carve_ctrl is not None:
+            log_stats["gates"] = carve_ctrl.gate_values()
 
         if args.output_dir and utils.is_main_process():
             if log_writer is not None:
