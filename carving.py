@@ -15,7 +15,8 @@ class CarvingController:
     switched off during the final LR cooldown (last 20% of epochs), as in the paper.
     """
 
-    def __init__(self, model, total_images, lam, images_per_iter, ln_margin=20.0, input_size=256, device="cpu"):
+    def __init__(self, model, total_images, lam, images_per_iter, ln_margin=20.0, input_size=256, device="cpu",
+                 warmup_epochs=5):
         self.model = model
         self.blocks = [m for m in model.modules() if isinstance(m, gated_mvit_block)]
         self.gates = [m.gate for m in self.blocks]
@@ -23,6 +24,7 @@ class CarvingController:
         self.images_per_iter = float(images_per_iter)
         self.lam = float(lam)
         self.ln_margin = float(ln_margin)
+        self.warmup_epochs = int(warmup_epochs)
         self.phi = self._flop_fractions(input_size, device)
 
     def _flop_fractions(self, input_size, device):
@@ -53,6 +55,14 @@ class CarvingController:
     def in_cooldown(self, epoch, total_epochs, frac=0.2):
         return total_epochs is not None and epoch >= (1.0 - frac) * total_epochs
 
+    def pressure_off(self, epoch, total_epochs):
+        return self.in_cooldown(epoch, total_epochs) or epoch < self.warmup_epochs
+
+    def clip_gates(self):
+        with torch.no_grad():
+            for g in self.gates:
+                g.clamp_(min=0.0)
+
     def pressure(self, global_data_iter, cooldown=False):
         if cooldown:
             return [0.0] * len(self.gates)
@@ -67,7 +77,7 @@ class CarvingController:
         pis = self.pressure(global_data_iter, cooldown)
         pen = None
         for g, pi in zip(self.gates, pis):
-            term = (pi / math.log(self.ln_margin)) * torch.log(torch.clamp(g, min=1e-12))
+            term = (pi / math.log(self.ln_margin)) * torch.log(torch.clamp(g, min=1e-8))
             pen = term if pen is None else pen + term
         return pen if pen is not None else torch.tensor(0.0)
 

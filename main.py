@@ -86,6 +86,7 @@ def get_args_parser():
     parser.add_argument('--carve', type=str2bool, default=False)
     parser.add_argument('--carve_lambda', type=float, default=0.1)
     parser.add_argument('--carve_gate_init', type=float, default=0.1)
+    parser.add_argument('--carve_warmup_epochs', type=int, default=5)
     
 
     # EMA related parameters
@@ -456,7 +457,7 @@ def main(args):
             total_images=args.epochs * len(dataset_train),
             lam=args.carve_lambda,
             images_per_iter=args.batch_size * utils.get_world_size(),
-            input_size=args.input_size, device=device)
+            input_size=args.input_size, device=device, warmup_epochs=args.carve_warmup_epochs)
         print("Carving enabled: phi=%s lambda=%.4f total_images=%.0f" % (carve_ctrl.phi, args.carve_lambda, carve_ctrl.total_images))
 
     optimizer = create_optimizer(
