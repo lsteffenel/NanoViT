@@ -1,0 +1,4 @@
+# Variantes PixelUnshuffle + conv 1x1 (downsampling stride-2 remplaces)
+MobileViTv4_XXS_pixunsh
+MobileViTv4_XXS_pixunsh_late
+MobileViTv4_XXS_pixunsh_all

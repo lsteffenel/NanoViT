@@ -136,7 +136,7 @@ MODEL=MobileViTv4_XS_carve CARVE=true CARVE_LAMBDA=0.1 DATA_SET=IMNETTE DATA_PAT
   SEED=0 EPOCHS=20 phase0/train.sh
 
 # run complet : lambda sweep d'abord en seed 0, puis 3 seeds sur le meilleur lambda
-for LAM in 0.05 0.1 0.2 0.4; do
+for LAM in 0.001 0.005 0.01 0.02 0.05; do
   MODEL=MobileViTv4_XS_carve CARVE=true CARVE_LAMBDA=$LAM DATA_SET=IMNETTE DATA_PATH=./data/imagenette \
     SEED=0 OUT=outputs/imnette_xs_carve_l${LAM}_s0 phase0/train.sh
 done
