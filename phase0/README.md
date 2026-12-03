@@ -152,5 +152,31 @@ CKPT_DIR=outputs MODELS_FILE=phase0/models_zoo_carve.txt DATA_SET=IMNETTE DATA_P
 ```
 
 Comparaisons à iso-coût : XXS dense (93.11 %, 0.249 G) comme « shallower » ; pruning post-hoc +
-finetune et distillation à ajouter en itération 2. Grain fin (portes attention vs FF dans chaque
+finetune et distillation à ajouter en itération 2.
+
+## 9. Phase A2 — PixelUnshuffle + conv 1x1 (à tester après le sweep carve)
+
+Variantes `MobileViTv4_pixunshuffle` (`models/nanovit.py`) : les downsamplings stride-2 du backbone
+sont remplacés par `nn.PixelUnshuffle(2)` + conv 1x1 (4*C -> C_out) + BN + SiLU.
+
+| modèle | stages remplacés |
+|---|---|
+| `MobileViTv4_XXS_pixunsh` | tous les stride-2 (mbv2 1, 4, 5, 6) |
+| `MobileViTv4_XXS_pixunsh_late` | seulement mbv2 5 et 6 (16x16 -> 8x8) |
+| `MobileViTv4_XXS_pixunsh_all` | tous les stride-2 + stem |
+
+A noter : les MAdds sont comparables (voire un peu supérieurs au dw 7x7 stride 2 à ces largeurs) ;
+l'intérêt est matériel (GEMM 1x1 dense, bien mieux supporté par TensorRT/edge que le depthwise
+stride 2) -> juger surtout sur la **latence CPU/edge** et l'accuracy.
+
+```bash
+for SEED in 0 1 2; do
+  for M in $(grep -v '^#' phase0/models_zoo_pixunsh.txt); do
+    MODEL=$M DATA_SET=IMNETTE DATA_PATH=./data/imagenette SEED=$SEED phase0/train.sh
+  done
+done
+MODELS_FILE=phase0/models_zoo_pixunsh.txt CSV=phase0/results/bench_pixunsh.csv phase0/run_bench.sh
+CKPT_DIR=outputs MODELS_FILE=phase0/models_zoo_pixunsh.txt DATA_SET=IMNETTE DATA_PATH=./data/imagenette \
+  CSV=phase0/results/bench_pixunsh_ckpt.csv phase0/run_bench.sh
+``` Grain fin (portes attention vs FF dans chaque
 bloc) en itération 2 également.
