@@ -938,7 +938,7 @@ def MobileViTv4_XS_carve(pretrained=False, img_size=256, inference_mode=False, g
 
 
 class pixunshuffle_downsample(nn.Module):
-    def __init__(self, c_in, c_out, act=nn.SiLU()):
+    def __init__(self, c_in, c_out, act=nn.SiLU):
         super().__init__()
         self.unshuffle = nn.PixelUnshuffle(2)
         self.conv = cbn(4 * c_in, c_out, 1, act=act)
@@ -956,7 +956,7 @@ class MobileViTv4_pixunshuffle(nn.Module):
         mlp_mult = [2, 4, 4]
 
         if pixunshuffle_stem:
-            self.stem = nn.Sequential(pixunshuffle_downsample(3, 32, act=nn.SiLU()), conv_1x1_bn(32, channels[0], act=nn.SiLU))
+            self.stem = nn.Sequential(pixunshuffle_downsample(3, 32, act=nn.SiLU), conv_1x1_bn(32, channels[0], act=nn.SiLU))
         else:
             self.stem = nn.Sequential(conv_nxn_bn(3, 32, stride=2, act=nn.SiLU), conv_1x1_bn(32,channels[0], act=nn.SiLU))
 
@@ -972,7 +972,7 @@ class MobileViTv4_pixunshuffle(nn.Module):
         self.mbv2 = nn.ModuleList([])
         for i, (ci, co, st) in enumerate(mbv2_cfgs):
             if st == 2 and i in pixunshuffle_stages:
-                self.mbv2.append(pixunshuffle_downsample(ci, co, act=nn.SiLU()))
+                self.mbv2.append(pixunshuffle_downsample(ci, co, act=nn.SiLU))
             else:
                 self.mbv2.append(residual_separable_depthwise_rep(ci, co, stride=st, inference_mode=inference_mode, act=nn.SiLU()))
 
