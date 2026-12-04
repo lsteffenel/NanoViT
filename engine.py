@@ -63,10 +63,6 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
             print("Loss is {}, stopping training".format(loss_value))
             assert math.isfinite(loss_value)
 
-        if carve_ctrl is not None:
-            gd = epoch * num_training_steps_per_epoch * update_freq + data_iter_step
-            loss = loss + carve_ctrl.penalty(gd, cooldown=carve_ctrl.pressure_off(epoch, total_epochs))
-
         if use_amp:
             # This attribute is added by timm on one optimizer (adahessian)
             is_second_order = hasattr(optimizer, 'is_second_order') and optimizer.is_second_order
@@ -88,7 +84,8 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
                     model_ema.update(model)
 
         if carve_ctrl is not None and (data_iter_step + 1) % update_freq == 0:
-            carve_ctrl.clip_gates()
+            gd = epoch * num_training_steps_per_epoch * update_freq + data_iter_step
+            carve_ctrl.apply_penalty(optimizer, gd, cooldown=carve_ctrl.pressure_off(epoch, total_epochs))
 
         torch.cuda.synchronize()
 

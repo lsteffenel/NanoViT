@@ -10,9 +10,11 @@ class CarvingController:
 
     Each gated block u carries a pressure pi_u = lambda * ln(1 + rho * phi_u / (1 - phi_u)),
     where rho is the remaining fraction of the training image budget and phi_u the fraction
-    of per-image FLOPs of block u. Gates receive a log penalty (pi/ln20) * ln(g); a gate that
-    reaches 0 deactivates its block (skipped in forward, so real FLOP saving). Pressure is
-    switched off during the final LR cooldown (last 20% of epochs), as in the paper.
+    of per-image FLOPs of block u. Gates receive a log penalty (pi/ln20) * ln(g), applied
+    outside autograd: after each optimizer step we subtract P'(g)/(sqrt(s_hat)+eps) from the
+    gate (Adam denominator of the gate, as in the paper) and clip the gate to 0. A gate at 0
+    deactivates its block (skipped in forward, so real FLOP saving). Pressure is switched off
+    during the warmup epochs and the final LR cooldown (last 20% of epochs).
     """
 
     def __init__(self, model, total_images, lam, images_per_iter, ln_margin=20.0, input_size=256, device="cpu",
@@ -58,11 +60,6 @@ class CarvingController:
     def pressure_off(self, epoch, total_epochs):
         return self.in_cooldown(epoch, total_epochs) or epoch < self.warmup_epochs
 
-    def clip_gates(self):
-        with torch.no_grad():
-            for g in self.gates:
-                g.clamp_(min=0.0)
-
     def pressure(self, global_data_iter, cooldown=False):
         if cooldown:
             return [0.0] * len(self.gates)
@@ -73,13 +70,21 @@ class CarvingController:
             out.append(self.lam * math.log(1.0 + rho * p / (1.0 - p)))
         return out
 
-    def penalty(self, global_data_iter, cooldown=False):
+    def apply_penalty(self, optimizer, global_data_iter, cooldown=False):
         pis = self.pressure(global_data_iter, cooldown)
-        pen = None
-        for g, pi in zip(self.gates, pis):
-            term = (pi / math.log(self.ln_margin)) * torch.log(torch.clamp(g, min=1e-8))
-            pen = term if pen is None else pen + term
-        return pen if pen is not None else torch.tensor(0.0)
+        with torch.no_grad():
+            for g, pi in zip(self.gates, pis):
+                if pi <= 0.0 or float(g) <= 0.0:
+                    continue
+                state = optimizer.state.get(g)
+                if not state or "exp_avg_sq" not in state:
+                    continue
+                group = next(pg for pg in optimizer.param_groups if any(p is g for p in pg["params"]))
+                step = float(state["step"])
+                s_hat = state["exp_avg_sq"] / (1.0 - group["betas"][1] ** step)
+                denom = s_hat.sqrt() + group["eps"]
+                g -= ((pi / math.log(self.ln_margin)) / max(float(g), 1e-8)) / denom
+                g.clamp_(min=0.0)
 
     def sync_active(self):
         for m in self.blocks:
