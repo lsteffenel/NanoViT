@@ -126,8 +126,10 @@ Périmètre v1 : **portes scalaires sur les 3 blocs MVIT entiers** (`gated_mvit_
 - Chaque bloc a une porte `g` (init 0.1) ; écriture normalisée `x + g * (block(x)-x)/||.||`.
 - Pression (article 2611.27962, reformulée en budget d'images) : `pi_i = lambda * ln(1 + rho*phi_i/(1-phi_i))`,
   `rho` = fraction d'images restante, `phi_i` = fraction des FLOPs/image du bloc (fvcore), pénalité
-  log `(pi/ln20)*ln(g)` ajoutée à la loss (`carving.py` + `engine.py`). Pression coupée pendant
-  les 20 % dernières époques (cooldown LR). Porte à 0 -> bloc **skippé** dans le forward (vrai gain de FLOPs).
+  log `(pi/ln20)*ln(g)` appliquée hors autograd : après chaque pas Adam, on soustrait
+  `P'(g)/(sqrt(s_hat)+eps)` à la porte (dénominateur Adam de la porte, règle exacte de l'article)
+  puis clip à 0. Pression coupée pendant le warmup (CARVE_WARMUP_EPOCHS) et les 20 % dernières
+  époques (cooldown LR). Porte à 0 -> bloc **skippé** dans le forward (vrai gain de FLOPs).
 - Les portes sont loguées chaque époque (`Epoch N gates: [...]` + clé `gates` dans `log.txt`).
 
 ```bash
