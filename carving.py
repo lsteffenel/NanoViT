@@ -81,15 +81,13 @@ class CarvingController:
         lr = group["lr"]
         with torch.no_grad():
             for g, pi in zip(self.gates, pis):
-                if pi <= 0.0 or float(g) <= 0.0:
-                    continue
-                state = self.gate_opt.state.get(g)
-                if not state or "exp_avg_sq" not in state:
-                    continue
-                step = float(state["step"])
-                s_hat = state["exp_avg_sq"] / (1.0 - group["betas"][1] ** step)
-                denom = s_hat.sqrt() + group["eps"]
-                g -= lr * ((pi / math.log(self.ln_margin)) / max(float(g), 1e-8)) / denom
+                if pi > 0.0 and float(g) > 0.0:
+                    state = self.gate_opt.state.get(g)
+                    if state and "exp_avg_sq" in state:
+                        step = float(state["step"])
+                        s_hat = state["exp_avg_sq"] / (1.0 - group["betas"][1] ** step)
+                        denom = s_hat.sqrt() + group["eps"]
+                        g -= lr * ((pi / math.log(self.ln_margin)) / max(float(g), 1e-8)) / denom
                 g.clamp_(min=0.0)
 
     def sync_active(self):
