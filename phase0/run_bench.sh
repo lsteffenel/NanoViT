@@ -22,8 +22,8 @@ echo "model,input_size,ckpt" > /dev/null
 while read -r model; do
   [[ -z "$model" || "$model" == \#* ]] && continue
   ckpt=""
-  if [[ -n "$CKPT_DIR" && -f "$CKPT_DIR/$model/checkpoint-best.pth" ]]; then
-    ckpt="$CKPT_DIR/$model/checkpoint-best.pth"
+  if [[ -n "$CKPT_DIR" ]]; then
+    ckpt=$(ls "$CKPT_DIR"/*"${model,,}"*/checkpoint-best.pth 2>/dev/null | head -n 1)
   fi
   echo "== $model (ckpt=${ckpt:-aucun}) =="
   if [[ -n "$ckpt" ]]; then

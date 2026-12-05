@@ -118,8 +118,67 @@ python phase0/aggregate.py --outputs_dir outputs --bench_csv phase0/results/benc
   --out phase0/results/summary_phaseA.md
 ```
 
-## 8. Phase B — Model Carving (à venir)
+## 8. Phase B — Model Carving (implémenté, branche vibe/phaseb-carving-a2cd14)
 
-NanoViT « gated » (portes scalaires + pression reformulée en budget d'images/étapes) entraîné
-depuis XS (surparamétré) ; comparaison à iso-coût contre (i) dense, (ii) shallower from scratch,
-(iii) pruning post-hoc + finetune, (iv) distillation — protocole de l'article 2611.27962.
+Périmètre v1 : **portes scalaires sur les 3 blocs MVIT entiers** (`gated_mvit_block` dans
+`models/nanovit.py`, classe `MobileViTv4_carve`, factories `MobileViTv4_XXS_carve` / `_XS_carve`).
+
+- Chaque bloc a une porte `g` (init 0.1) ; écriture normalisée `x + g * (block(x)-x)/||.||`.
+- Pression (article 2611.27962, reformulée en budget d'images) : `pi_i = lambda * ln(1 + rho*phi_i/(1-phi_i))`,
+  `rho` = fraction d'images restante, `phi_i` = fraction des FLOPs/image du bloc (fvcore), pénalité
+  log `(pi/ln20)*ln(g)` appliquée hors autograd : après chaque pas Adam, on soustrait
+  `P'(g)/(sqrt(s_hat)+eps)` à la porte (dénominateur Adam de la porte, règle exacte de l'article)
+  puis clip à 0. Pression coupée pendant le warmup (CARVE_WARMUP_EPOCHS) et les 20 % dernières
+  époques (cooldown LR). Porte à 0 -> bloc **skippé** dans le forward (vrai gain de FLOPs).
+- Les portes sont loguées chaque époque (`Epoch N gates: [...]` + clé `gates` dans `log.txt`).
+
+```bash
+# smoke test (20 époques) : vérifier "Carving enabled: phi=..." et l'évolution des gates
+MODEL=MobileViTv4_XS_carve CARVE=true CARVE_LAMBDA=0.1 DATA_SET=IMNETTE DATA_PATH=./data/imagenette \
+  SEED=0 EPOCHS=20 phase0/train.sh
+
+# run complet : lambda sweep d'abord en seed 0, puis 3 seeds sur le meilleur lambda
+for LAM in 0.001 0.005 0.01 0.02 0.05; do
+  MODEL=MobileViTv4_XS_carve CARVE=true CARVE_LAMBDA=$LAM DATA_SET=IMNETTE DATA_PATH=./data/imagenette \
+    SEED=0 OUT=outputs/imnette_xs_carve_l${LAM}_s0 phase0/train.sh
+done
+# puis SEED=1,2 sur le lambda retenu
+
+# éval : les blocs à porte 0 sont skippés -> [REAL] MAdds reflète le graphe sculpté
+MODEL=MobileViTv4_XS_carve OUT=outputs/imnette_xs_carve_l0.1_s0 DATA_SET=IMNETTE DATA_PATH=./data/imagenette phase0/eval.sh
+
+# bench + agrégation (zoo carve)
+MODELS_FILE=phase0/models_zoo_carve.txt CSV=phase0/results/bench_carve.csv phase0/run_bench.sh
+CKPT_DIR=outputs MODELS_FILE=phase0/models_zoo_carve.txt DATA_SET=IMNETTE DATA_PATH=./data/imagenette \
+  CSV=phase0/results/bench_carve_ckpt.csv phase0/run_bench.sh
+```
+
+Comparaisons à iso-coût : XXS dense (93.11 %, 0.249 G) comme « shallower » ; pruning post-hoc +
+finetune et distillation à ajouter en itération 2.
+
+## 9. Phase A2 — PixelUnshuffle + conv 1x1 (à tester après le sweep carve)
+
+Variantes `MobileViTv4_pixunshuffle` (`models/nanovit.py`) : les downsamplings stride-2 du backbone
+sont remplacés par `nn.PixelUnshuffle(2)` + conv 1x1 (4*C -> C_out) + BN + SiLU.
+
+| modèle | stages remplacés |
+|---|---|
+| `MobileViTv4_XXS_pixunsh` | tous les stride-2 (mbv2 1, 4, 5, 6) |
+| `MobileViTv4_XXS_pixunsh_late` | seulement mbv2 5 et 6 (16x16 -> 8x8) |
+| `MobileViTv4_XXS_pixunsh_all` | tous les stride-2 + stem |
+
+A noter : les MAdds sont comparables (voire un peu supérieurs au dw 7x7 stride 2 à ces largeurs) ;
+l'intérêt est matériel (GEMM 1x1 dense, bien mieux supporté par TensorRT/edge que le depthwise
+stride 2) -> juger surtout sur la **latence CPU/edge** et l'accuracy.
+
+```bash
+for SEED in 0 1 2; do
+  for M in $(grep -v '^#' phase0/models_zoo_pixunsh.txt); do
+    MODEL=$M DATA_SET=IMNETTE DATA_PATH=./data/imagenette SEED=$SEED phase0/train.sh
+  done
+done
+MODELS_FILE=phase0/models_zoo_pixunsh.txt CSV=phase0/results/bench_pixunsh.csv phase0/run_bench.sh
+CKPT_DIR=outputs MODELS_FILE=phase0/models_zoo_pixunsh.txt DATA_SET=IMNETTE DATA_PATH=./data/imagenette \
+  CSV=phase0/results/bench_pixunsh_ckpt.csv phase0/run_bench.sh
+``` Grain fin (portes attention vs FF dans chaque
+bloc) en itération 2 également.
