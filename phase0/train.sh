@@ -35,6 +35,7 @@ CARVE=${CARVE:-false}
 CARVE_LAMBDA=${CARVE_LAMBDA:-0.01}
 CARVE_GATE_INIT=${CARVE_GATE_INIT:-0.1}
 CARVE_WARMUP_EPOCHS=${CARVE_WARMUP_EPOCHS:-5}
+CARVE_GATE_LR=${CARVE_GATE_LR:-1.0}
 
 mkdir -p "$OUT"
 
@@ -59,7 +60,7 @@ COMMON_ARGS=(
   --num_workers "$NUM_WORKERS"
   --save_ckpt true --save_ckpt_freq 10
   --carve "$CARVE" --carve_lambda "$CARVE_LAMBDA" --carve_gate_init "$CARVE_GATE_INIT" \
-  --carve_warmup_epochs "$CARVE_WARMUP_EPOCHS"
+  --carve_warmup_epochs "$CARVE_WARMUP_EPOCHS" --carve_gate_lr "$CARVE_GATE_LR"
 )
 
 if [[ "$NPROC" -gt 1 ]]; then

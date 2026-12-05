@@ -27,6 +27,7 @@ class CarvingController:
         self.lam = float(lam)
         self.ln_margin = float(ln_margin)
         self.warmup_epochs = int(warmup_epochs)
+        self.gate_opt = None
         self.phi = self._flop_fractions(input_size, device)
 
     def _flop_fractions(self, input_size, device):
@@ -70,20 +71,25 @@ class CarvingController:
             out.append(self.lam * math.log(1.0 + rho * p / (1.0 - p)))
         return out
 
-    def apply_penalty(self, optimizer, global_data_iter, cooldown=False):
+    def step_gates(self, global_data_iter, cooldown=False):
+        if self.gate_opt is None:
+            return
+        self.gate_opt.step()
+        self.gate_opt.zero_grad()
         pis = self.pressure(global_data_iter, cooldown)
+        group = self.gate_opt.param_groups[0]
+        lr = group["lr"]
         with torch.no_grad():
             for g, pi in zip(self.gates, pis):
                 if pi <= 0.0 or float(g) <= 0.0:
                     continue
-                state = optimizer.state.get(g)
+                state = self.gate_opt.state.get(g)
                 if not state or "exp_avg_sq" not in state:
                     continue
-                group = next(pg for pg in optimizer.param_groups if any(p is g for p in pg["params"]))
                 step = float(state["step"])
                 s_hat = state["exp_avg_sq"] / (1.0 - group["betas"][1] ** step)
                 denom = s_hat.sqrt() + group["eps"]
-                g -= ((pi / math.log(self.ln_margin)) / max(float(g), 1e-8)) / denom
+                g -= lr * ((pi / math.log(self.ln_margin)) / max(float(g), 1e-8)) / denom
                 g.clamp_(min=0.0)
 
     def sync_active(self):

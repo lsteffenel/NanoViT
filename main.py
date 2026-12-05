@@ -87,6 +87,7 @@ def get_args_parser():
     parser.add_argument('--carve_lambda', type=float, default=0.1)
     parser.add_argument('--carve_gate_init', type=float, default=0.1)
     parser.add_argument('--carve_warmup_epochs', type=int, default=5)
+    parser.add_argument('--carve_gate_lr', type=float, default=1.0)
     
 
     # EMA related parameters
@@ -459,11 +460,20 @@ def main(args):
             images_per_iter=args.batch_size * utils.get_world_size(),
             input_size=args.input_size, device=device, warmup_epochs=args.carve_warmup_epochs)
         print("Carving enabled: phi=%s lambda=%.4f total_images=%.0f" % (carve_ctrl.phi, args.carve_lambda, carve_ctrl.total_images))
+        args.use_amp = False
+        print("Carving: AMP disabled (gate gradients must stay unscaled)")
 
     optimizer = create_optimizer(
         args, model_without_ddp, skip_list=None,
         get_num_layer=assigner.get_layer_id if assigner is not None else None,
         get_layer_scale=assigner.get_scale if assigner is not None else None)
+
+    if carve_ctrl is not None:
+        gate_ids = {id(g) for g in carve_ctrl.gates}
+        for group in optimizer.param_groups:
+            group["params"] = [p for p in group["params"] if id(p) not in gate_ids]
+        carve_ctrl.gate_opt = torch.optim.Adam(carve_ctrl.gates, lr=args.carve_gate_lr, weight_decay=0.0)
+        print("Carving: gates use a separate Adam (lr=%.3f, no weight decay)" % args.carve_gate_lr)
 
     loss_scaler = NativeScaler()  # if args.use_amp is False, this won't be used
 

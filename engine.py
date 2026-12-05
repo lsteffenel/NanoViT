@@ -85,7 +85,7 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
 
         if carve_ctrl is not None and (data_iter_step + 1) % update_freq == 0:
             gd = epoch * num_training_steps_per_epoch * update_freq + data_iter_step
-            carve_ctrl.apply_penalty(optimizer, gd, cooldown=carve_ctrl.pressure_off(epoch, total_epochs))
+            carve_ctrl.step_gates(gd, cooldown=carve_ctrl.pressure_off(epoch, total_epochs))
 
         torch.cuda.synchronize()
 
