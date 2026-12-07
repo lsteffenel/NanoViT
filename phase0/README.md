@@ -240,3 +240,22 @@ done
 `phase0/slurm_train.sh` fixe le batch total a 1024 et LR=0.012 quel que soit NPROC
 (BATCH = 1024/(UPDATE_FREQ*NPROC)) : les runs restent comparables DGX vs ROMEO.
 Astuce : `EPOCHS=100 WARMUP_EPOCHS=10` pour un premier classement rapide de toute la grille.
+
+### Environnement pip sur ROMEO (GH200, CUDA >= 12.6)
+
+GH200 = sm_90 : il faut une roue torch CUDA 12.x/13.x (pas la roue CPU). Sur un noeud de login :
+
+```bash
+nvidia-smi                                  # relever la version CUDA du cluster (ex. 12.8 -> cu128, 13.x -> cu130)
+# si ROMEO fournit un env python/torch via modules, preferer :
+#   module load python/3.12 pytorch/2.x-cu128   # adapter selon `module avail`
+# sinon venv dans le clone (partage entre jobs Slurm, en lecture seule ensuite) :
+python3 -m venv .venv && source .venv/bin/activate
+pip install --upgrade pip
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128   # cu128 si CUDA 12.8, cu130 si CUDA 13.x
+pip install -r phase0/requirements.txt        # timm>=1.0.0, fvcore, einops, seaborn, ...
+python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+```
+
+Verifier impérativement `torch.cuda.is_available() == True` et le nom du GPU (GH200) avant de soumettre :
+les jobs Slurm reutilisent ce venv (ne pas le recreer dans le job).
