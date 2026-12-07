@@ -34,10 +34,10 @@ while read -r model; do
   echo "== $model (ckpt=${ckpt:-aucun}) =="
   if [[ -n "$ckpt" ]]; then
     python phase0/bench_model.py --model "$model" --input_size "$INPUT_SIZE" --device "$DEVICE" \
-      --data_set "$DATA_SET" --data_path "$DATA_PATH" --ckpt "$ckpt" --csv "$CSV"
+      --data_set "$DATA_SET" --data_path "$DATA_PATH" --ckpt "$ckpt" --csv "$CSV" || echo "FAILED: $model"
   else
     python phase0/bench_model.py --model "$model" --input_size "$INPUT_SIZE" --device "$DEVICE" \
-      --csv "$CSV"
+      --csv "$CSV" || echo "FAILED: $model"
   fi
 done < "$MODELS_FILE"
 
