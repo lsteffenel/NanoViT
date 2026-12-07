@@ -25,7 +25,11 @@ while read -r model; do
   if [[ -n "$CKPT_DIR" ]]; then
     mlow="${model,,}"
     mstrip="${mlow#mobilevitv4_}"
-    ckpt=$(ls -t "$CKPT_DIR"/*"$mlow"*/checkpoint-best.pth "$CKPT_DIR"/*"$mstrip"*/checkpoint-best.pth 2>/dev/null | sort -u | head -n 1)
+    ckpts=$(ls -t "$CKPT_DIR"/*"$mlow"*/checkpoint-best.pth 2>/dev/null)
+    if [[ -z "$ckpts" ]]; then
+      ckpts=$(ls -t "$CKPT_DIR"/*"$mstrip"*/checkpoint-best.pth 2>/dev/null)
+    fi
+    ckpt=$(echo "$ckpts" | head -n 1)
   fi
   echo "== $model (ckpt=${ckpt:-aucun}) =="
   if [[ -n "$ckpt" ]]; then
