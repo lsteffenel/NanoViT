@@ -26,12 +26,9 @@ while read -r model; do
   if [[ -n "$CKPT_DIR" ]]; then
     mlow="${model,,}"
     mstrip="${mlow#mobilevitv4_}"
-    ckpts=""
-    if [[ -n "$CKPT_DIR" ]]; then
-      ckpts=$(ls -t "$CKPT_DIR"/*_"$mlow"_s[0-9]* "$CKPT_DIR"/*_"$mlow"_v[0-9]* 2>/dev/null)
-      if [[ -z "$ckpts" ]]; then
-        ckpts=$(ls -t "$CKPT_DIR"/*_"$mstrip"_s[0-9]* "$CKPT_DIR"/*_"$mstrip"_v[0-9]* 2>/dev/null)
-      fi
+    ckpts=$(ls -t "$CKPT_DIR"/*_"$mlow"_s[0-9]*/checkpoint-best.pth "$CKPT_DIR"/*_"$mlow"_v[0-9]*/checkpoint-best.pth 2>/dev/null || true)
+    if [[ -z "$ckpts" ]]; then
+      ckpts=$(ls -t "$CKPT_DIR"/*_"$mstrip"_s[0-9]*/checkpoint-best.pth "$CKPT_DIR"/*_"$mstrip"_v[0-9]*/checkpoint-best.pth 2>/dev/null || true)
     fi
     ckpt="$ckpts"
   fi
