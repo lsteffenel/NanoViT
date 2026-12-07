@@ -67,7 +67,8 @@ def main():
             "MobileViTv4_XXS", "MobileViTv4_XS", "MobileViTv4_S", "MobileViTv4_M",
             "MobileViTv4_L"], key=len, reverse=True)
         for m in candidates:
-            if m.lower() in run_name.lower():
+            keys = [m.lower(), m.lower().replace("mobilevitv4", "").strip("_")]
+            if any(k and k in run_name.lower() for k in keys):
                 return m
         return run_name
 
