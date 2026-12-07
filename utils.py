@@ -492,7 +492,7 @@ def auto_load_model(args, model, model_without_ddp, optimizer, loss_scaler, mode
             checkpoint = torch.load(args.resume, map_location='cpu',weights_only=False)
         model_without_ddp.load_state_dict(checkpoint[state_dict_name])
         print("Resume checkpoint %s" % args.resume)
-        if 'optimizer' in checkpoint and 'epoch' in checkpoint:
+        if 'optimizer' in checkpoint and 'epoch' in checkpoint and not getattr(args, 'eval', False):
             optimizer.load_state_dict(checkpoint['optimizer'])
             if not isinstance(checkpoint['epoch'], str): # does not support resuming with 'best', 'best-ema'
                 args.start_epoch = checkpoint['epoch'] + 1
