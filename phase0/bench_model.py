@@ -102,10 +102,21 @@ def evaluate(model, loader, device):
 
 
 def load_ckpt(model, ckpt):
-    state = torch.load(ckpt, map_location="cpu", weights_only=False)
-    sd = state.get("model", state)
-    sd = {k[len("module."):] if k.startswith("module.") else k: v for k, v in sd.items()}
-    model.load_state_dict(sd, strict=True)
+    cands = [c.strip() for c in ckpt.splitlines() if c.strip()]
+    err = None
+    for c in cands:
+        try:
+            state = torch.load(c, map_location="cpu", weights_only=False)
+            sd = state.get("model", state)
+            sd = {k[len("module."):] if k.startswith("module.") else k: v for k, v in sd.items()}
+            model.load_state_dict(sd, strict=True)
+            print("Loaded ckpt:", c)
+            return c
+        except Exception as e:
+            err = e
+    if err is not None:
+        raise err
+    return ""
 
 
 def infer_num_classes(ckpt):
@@ -138,7 +149,7 @@ def main():
 
     num_classes = args.num_classes
     if num_classes is None and args.ckpt:
-        num_classes = infer_num_classes(args.ckpt)
+        num_classes = infer_num_classes(args.ckpt.splitlines()[0])
     if num_classes is None:
         loader, num_classes = build_val_loader(args, 1000)
         args.num_classes = num_classes
@@ -148,8 +159,9 @@ def main():
     if model.head.out_features != num_classes:
         model.head = torch.nn.Linear(model.head.in_features, num_classes, bias=False)
 
+    ckpt_used = ""
     if args.ckpt:
-        load_ckpt(model, args.ckpt)
+        ckpt_used = load_ckpt(model, args.ckpt)
 
     model = model.to(device).eval()
 
@@ -188,7 +200,7 @@ def main():
         "acc1": round(acc1, 3) if acc1 == acc1 else "nan",
         "acc5": round(acc5, 3) if acc5 == acc5 else "nan",
         "loss": round(loss, 4) if loss == loss else "nan",
-        "ckpt": args.ckpt or "",
+        "ckpt": ckpt_used,
     }
     print(row)
 
