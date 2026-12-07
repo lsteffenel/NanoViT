@@ -11,6 +11,7 @@ cd "$REPO_ROOT"
 MODELS_FILE=${MODELS_FILE:-phase0/models_zoo.txt}
 CKPT_DIR=${CKPT_DIR:-}
 CSV=${CSV:-phase0/results/bench_$(date +%Y%m%d_%H%M%S).csv}
+rm -f "$CSV"  # fresh CSV per run (bench_model appends)
 DEVICE=${DEVICE:-cuda}
 INPUT_SIZE=${INPUT_SIZE:-256}
 DATA_SET=${DATA_SET:-IMNETTE}
