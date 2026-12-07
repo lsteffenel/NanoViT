@@ -182,3 +182,42 @@ CKPT_DIR=outputs MODELS_FILE=phase0/models_zoo_pixunsh.txt DATA_SET=IMNETTE DATA
   CSV=phase0/results/bench_pixunsh_ckpt.csv phase0/run_bench.sh
 ``` Grain fin (portes attention vs FF dans chaque
 bloc) en itération 2 également.
+
+
+## 10. Phase C — ImageNet-1k (branche vibe/imagenet-a2cd14)
+
+Layout attendu (ImageFolder standard) :
+```
+data/imagenet/train/<wnid>/*.JPEG
+data/imagenet/val/<wnid>/*.JPEG     # val ILSVRC2012 décompressée par classe
+```
+
+Recette single-GPU DGX Spark : batch total 1024 (`BATCH=512 UPDATE_FREQ=2`), `LR=0.012`
+(scaling linéaire depuis la recette Imagenette 6e-3 @ 512), 300 époques (~1250 steps/époque).
+Passer `EPOCHS=100 WARMUP_EPOCHS=10` pour un premier classement rapide des variantes.
+
+```bash
+# 1) reproduction baselines + variantes (3 seeds)
+for SEED in 0 1 2; do
+  for M in MobileViTv4_XXS MobileViTv4_XS MobileViTv4_linear_XXS MobileViTv4_XXS_localdil2            MobileViTv4_XXS_nostage02 MobileViTv4_XXS_convonly; do
+    MODEL=$M DATA_SET=IMAGENET DATA_PATH=./data/imagenet SEED=$SEED       BATCH=512 UPDATE_FREQ=2 LR=0.012 EPOCHS=300 phase0/train.sh
+  done
+done
+
+# 2) carve (meilleur reglage Imagenette : gate_lr=0.3, lambda=0.002, gate_init=0.1)
+for SEED in 0 1 2; do
+  MODEL=MobileViTv4_XS_carve CARVE=true CARVE_LAMBDA=0.002 CARVE_GATE_LR=0.3 CARVE_GATE_INIT=0.1     DATA_SET=IMAGENET DATA_PATH=./data/imagenet SEED=$SEED     BATCH=512 UPDATE_FREQ=2 LR=0.012 EPOCHS=300     OUT=outputs/imagenet_xs_carve_gl0.3_l0.002_s${SEED} phase0/train.sh
+done
+
+# 3) eval + bench + agrégation
+MODEL=MobileViTv4_XS OUT=outputs/imagenet_mobilevitv4_xs_s0 DATA_SET=IMAGENET DATA_PATH=./data/imagenet phase0/eval.sh
+CKPT_DIR=outputs MODELS_FILE=phase0/models_zoo_imagenet.txt DATA_SET=IMAGENET DATA_PATH=./data/imagenet \
+  CSV=phase0/results/bench_imagenet_ckpt.csv phase0/run_bench.sh
+python phase0/aggregate.py --outputs_dir outputs --bench_csv phase0/results/bench_imagenet_ckpt.csv \
+  --out phase0/results/summary_imagenet.md
+```
+
+Objectif : reproduire ~70.25 % (XXS) / ~74.54 % (XS) de l'article ECCV, puis montrer que
+XS_carve atteint ~XS dense a ~0.40 G (bloc 8x8 sculpte) et se compare a la Table 4 (MobileViT v3,
+EdgeNeXt, SwiftFormer, MobileNet). Le carve sur ImageNet donne aussi la pression reelle
+(total_images = 300 x 1.28M, calcule automatiquement).
