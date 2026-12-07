@@ -221,3 +221,22 @@ Objectif : reproduire ~70.25 % (XXS) / ~74.54 % (XS) de l'article ECCV, puis mon
 XS_carve atteint ~XS dense a ~0.40 G (bloc 8x8 sculpte) et se compare a la Table 4 (MobileViT v3,
 EdgeNeXt, SwiftFormer, MobileNet). Le carve sur ImageNet donne aussi la pression reelle
 (total_images = 300 x 1.28M, calcule automatiquement).
+
+### Parallelisation sur ROMEO (cluster GH200, Slurm)
+
+Un run par job (grille parallele, temps mur ~= 1 run) :
+```bash
+for M in $(grep -v '^#' phase0/models_zoo_imagenet.txt); do
+  for SEED in 0 1 2; do
+    MODEL=$M SEED=$SEED sbatch phase0/slurm_train.sh        # adapter --gres/partition dans le script
+  done
+done
+# carve a part (env CARVE) :
+for SEED in 0 1 2; do
+  MODEL=MobileViTv4_XS_carve SEED=$SEED CARVE=true CARVE_LAMBDA=0.002 CARVE_GATE_LR=0.3 CARVE_GATE_INIT=0.1 \
+    sbatch phase0/slurm_train.sh
+done
+```
+`phase0/slurm_train.sh` fixe le batch total a 1024 et LR=0.012 quel que soit NPROC
+(BATCH = 1024/(UPDATE_FREQ*NPROC)) : les runs restent comparables DGX vs ROMEO.
+Astuce : `EPOCHS=100 WARMUP_EPOCHS=10` pour un premier classement rapide de toute la grille.
