@@ -161,7 +161,12 @@ def main():
 
     ckpt_used = ""
     if args.ckpt:
-        ckpt_used = load_ckpt(model, args.ckpt)
+        try:
+            ckpt_used = load_ckpt(model, args.ckpt)
+        except Exception as e:
+            print("WARN: no ckpt loaded for %s (%s); row written without acc" % (args.model, e))
+            args.ckpt = ""
+            ckpt_used = ""
 
     model = model.to(device).eval()
 
