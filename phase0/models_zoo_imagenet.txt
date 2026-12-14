@@ -1,0 +1,8 @@
+# Phase C : ImageNet-1k - ordre de priorite (reproduction papier d'abord)
+MobileViTv4_XXS
+MobileViTv4_XS
+MobileViTv4_linear_XXS
+MobileViTv4_XXS_localdil2
+MobileViTv4_XXS_nostage02
+MobileViTv4_XXS_convonly
+MobileViTv4_XS_carve
