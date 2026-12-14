@@ -46,7 +46,7 @@ def build_dataset(is_train, args):
     elif args.data_set == 'GTSRB':
         dataset = datasets.GTSRB(args.data_path, split='train' if is_train else 'test', transform=transform, download=True)
         nb_classes = 256
-    elif args.data_set == 'IMNET':
+    elif args.data_set in ('IMNET', 'IMAGENET'):
         print("reading from datapath", args.data_path)
         root = os.path.join(args.data_path, 'train' if is_train else 'val')
         if is_train and args.multi_scale_sampler:

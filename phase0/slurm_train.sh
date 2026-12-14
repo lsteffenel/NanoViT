@@ -21,7 +21,7 @@ BATCH=$(( 1024 / (UPDATE_FREQ * NPROC) ))   # batch TOTAL fixe a 1024 (BATCH*UPD
 LR=0.012                          # inchange, comparable DGX/ROMEO
 EPOCHS=${EPOCHS:-300}
 WARMUP_EPOCHS=${WARMUP_EPOCHS:-20}
-DATA_SET=${DATA_SET:-IMAGENET}
+DATA_SET=${DATA_SET:-IMNET}
 DATA_PATH=${DATA_PATH:-./data/imagenet}
 SEED=${SEED:-0}
 MODEL=${MODEL:?"export MODEL=... avant sbatch"}
