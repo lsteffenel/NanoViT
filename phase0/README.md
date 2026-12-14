@@ -259,3 +259,14 @@ python -c "import torch; print(torch.__version__, torch.cuda.is_available(), tor
 
 Verifier impérativement `torch.cuda.is_available() == True` et le nom du GPU (GH200) avant de soumettre :
 les jobs Slurm reutilisent ce venv (ne pas le recreer dans le job).
+
+### Préparation des données ImageNet-1k
+
+Si `data/imagenet` n'existe pas :
+- soit ImageNet existe déjà ailleurs (FS partagé ECCV) : `ln -s /chemin/vers/imagenet data/imagenet` ;
+- soit télécharger ILSVRC2012 (compte image-net.org) : `ILSVRC2012_img_train.tar`, `ILSVRC2012_img_val.tar`,
+  `ILSVRC2012_devkit_t12.tar.gz` dans `./data/archives/`, puis :
+  ```bash
+  ARCHIVES=./data/archives DATA_DIR=./data bash phase0/prepare_imagenet.sh   # ~150 Go, quelques heures
+  ```
+  Vérifier ensuite : `ls data/imagenet/train | wc -l` = 1000 et `ls data/imagenet/val | wc -l` = 1000.
